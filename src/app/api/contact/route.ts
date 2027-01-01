@@ -40,7 +40,33 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const { name, email, subject, message } = parsed.data
+  const { name, email, subject, message, website, formLoadedAt } = parsed.data
+
+  // ── Anti-spam checks ──
+  // 1. Honeypot: humans never see the field, so it must be empty.
+  if ((website ?? '').trim() !== '') {
+    // Pretend success so bots don't learn they were caught; skip storing.
+    return NextResponse.json(
+      { success: true, message: 'Message received. Thank you!' },
+      { status: 201 }
+    )
+  }
+
+  // 2. Minimum time-on-form: reject submissions faster than 2 seconds
+  //    (instant submits are almost always bots). Missing timestamp is
+  //    tolerated (graceful degradation) but suspiciously fast ones are not.
+  if (formLoadedAt) {
+    const loadedAt = Number(formLoadedAt)
+    if (Number.isFinite(loadedAt) && loadedAt > 0) {
+      const elapsed = Date.now() - loadedAt
+      if (elapsed < 2000 || elapsed > 86_400_000) {
+        return NextResponse.json(
+          { success: true, message: 'Message received. Thank you!' },
+          { status: 201 }
+        )
+      }
+    }
+  }
 
   // Sanitize all inputs before storing
   const safeName = sanitizeInput(name)

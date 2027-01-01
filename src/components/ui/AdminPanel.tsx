@@ -78,8 +78,6 @@ interface DashboardData {
   }[]
 }
 
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'zayidan-admin-2024'
-
 // ─── Content Group Definitions ──────────────────────────────────────────────
 
 function buildCMSGroups(): CMSGroup[] {
@@ -208,13 +206,30 @@ function AdminPanelInner() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [passwordInput, setPasswordInput] = useState('')
   const [authError, setAuthError] = useState(false)
+  const [authLoading, setAuthLoading] = useState(false)
 
-  const handleAuth = () => {
-    if (passwordInput === ADMIN_PASSWORD) {
-      setIsAuthenticated(true)
-      setAuthError(false)
-    } else {
+  // Password is verified SERVER-SIDE via /api/admin/login (httpOnly session
+  // cookie). No password is stored or compared in client-side code.
+  const handleAuth = async () => {
+    if (!passwordInput || authLoading) return
+    setAuthLoading(true)
+    setAuthError(false)
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: passwordInput }),
+      })
+      if (res.ok) {
+        setIsAuthenticated(true)
+        setPasswordInput('')
+      } else {
+        setAuthError(true)
+      }
+    } catch {
       setAuthError(true)
+    } finally {
+      setAuthLoading(false)
     }
   }
 
@@ -307,12 +322,12 @@ function AdminPanelInner() {
     )
   }
 
-  return <AdminPanelContent password={passwordInput} />
+  return <AdminPanelContent />
 }
 
 // ─── Main Admin Panel Content ────────────────────────────────────────────────
 
-function AdminPanelContent({ password }: { password: string }) {
+function AdminPanelContent() {
   const router = useRouter()
   const addToast = useToastStore((s) => s.addToast)
   const [activeTab, setActiveTab] = useState('content')
@@ -328,16 +343,16 @@ function AdminPanelContent({ password }: { password: string }) {
   const analyticsTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Session cookie (httpOnly) is sent automatically by the browser.
   const authHeaders = {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${password}`,
   }
 
   // ─── CMS Operations ──────────────────────────────────────────────────────
 
   const fetchCMS = useCallback(async () => {
     try {
-      const res = await fetch('/api/cms', { headers: { Authorization: `Bearer ${password}` } })
+      const res = await fetch('/api/cms', { headers: authHeaders })
       if (!res.ok) return
       const json = await res.json()
       // API returns { success, data: [...items], grouped }
@@ -356,7 +371,7 @@ function AdminPanelContent({ password }: { password: string }) {
     } catch {
       // silent fail — defaults remain
     }
-  }, [password])
+  }, [])
 
   const saveField = async (groupIdx: number, fieldIdx: number) => {
     const group = cmsGroups[groupIdx]
@@ -429,7 +444,7 @@ function AdminPanelContent({ password }: { password: string }) {
     setAnalyticsError(null)
     try {
       const res = await fetch('/api/analytics/dashboard', {
-        headers: { Authorization: `Bearer ${password}` },
+        headers: authHeaders,
       })
       if (!res.ok) throw new Error('Failed to fetch analytics')
       const json = await res.json()
@@ -449,7 +464,7 @@ function AdminPanelContent({ password }: { password: string }) {
     } finally {
       setAnalyticsLoading(false)
     }
-  }, [password])
+  }, [])
 
   // Auto-refresh analytics every 30s
   useEffect(() => {
@@ -472,7 +487,7 @@ function AdminPanelContent({ password }: { password: string }) {
   const handleExport = async () => {
     try {
       const res = await fetch('/api/backup', {
-        headers: { Authorization: `Bearer ${password}` },
+        headers: authHeaders,
       })
       if (!res.ok) {
         addToast('Export failed', 'error')
@@ -524,7 +539,7 @@ function AdminPanelContent({ password }: { password: string }) {
     try {
       const res = await fetch('/api/analytics/dashboard', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${password}` },
+        headers: authHeaders,
       })
       if (res.ok) {
         addToast('Analytics data cleared', 'success')
@@ -554,7 +569,7 @@ function AdminPanelContent({ password }: { password: string }) {
         'Glass BG': cs.getPropertyValue('--glass-bg').trim().slice(0, 40) + '...',
         'Browser': ua.split(' ').slice(-2).join(' '),
         'Viewport': `${window.innerWidth}×${window.innerHeight}`,
-        'Platform': navigator.userAgentData?.platform || 'Unknown',
+        'Platform': navigator.userAgentData?.platform || ua || 'Unknown',
       }
     } catch {
       return { 'Theme': 'Unknown' }

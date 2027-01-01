@@ -21,6 +21,11 @@ export const contactFormSchema = z.object({
     .string()
     .min(1, 'Message is required')
     .max(2000, 'Message too long'),
+  // ── Anti-spam fields ──
+  // Honeypot: must be EMPTY (bots fill every field).
+  website: z.string().max(200).optional().default(''),
+  // Client render timestamp: submission must not be implausibly fast.
+  formLoadedAt: z.string().max(20).optional(),
 })
 
 export type ContactFormData = z.infer<typeof contactFormSchema>
