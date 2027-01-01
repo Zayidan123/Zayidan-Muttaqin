@@ -49,7 +49,7 @@ export function Contact() {
   const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 })
   const prefersReduced = useReducedMotion()
   const [formStatus, setFormStatus] = useState<FormStatus>('idle')
-  const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' })
+  const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '', website: '', formLoadedAt: '' })
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
   const shareDropdownRef = useRef<HTMLDivElement>(null)
@@ -93,6 +93,12 @@ export function Contact() {
   }
 
   useEffect(() => {
+    // Anti-spam: record when the form becomes available so the server can
+    // reject submissions that arrive implausibly fast (bot behavior).
+    setFormData((p: { name: string; email: string; subject: string; message: string; website: string; formLoadedAt: string }) => ({ ...p, formLoadedAt: String(Date.now()) }))
+  }, [])
+
+  useEffect(() => {
     if (!shareOpen) return
     const handler = (e: MouseEvent) => { if (shareDropdownRef.current && !shareDropdownRef.current.contains(e.target as Node) && !(e.target as HTMLElement).closest('.share-profile-btn')) setShareOpen(false) }
     document.addEventListener('mousedown', handler); return () => document.removeEventListener('mousedown', handler)
@@ -101,13 +107,15 @@ export function Contact() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault(); setFormStatus('loading')
     try {
+      // Anti-spam: stamp render time for the minimum-duration check
+      const payload = { ...formData, formLoadedAt: formData.formLoadedAt || String(Date.now()) }
       const r = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       })
       if (r.ok) {
-        setFormStatus('success'); setFormData({ name: '', email: '', subject: '', message: '' }); addToast(t('contact.success'), 'success')
+        setFormStatus('success'); setFormData({ name: '', email: '', subject: '', message: '', website: '', formLoadedAt: '' }); addToast(t('contact.success'), 'success')
       } else if (r.status === 429) {
         setFormStatus('error'); addToast(t('contact.rateLimitError'), 'error')
       } else {
@@ -120,16 +128,16 @@ export function Contact() {
   }
 
   const contactInfo = [
-    { key: 'email', icon: Mail, label: t('contact.emailLabel'), value: 'zayidan34@gmail.com', href: 'mailto:zayidan34@gmail.com', color: 'var(--neon-cyan)', copyable: true, copyValue: 'zayidan34@gmail.com' },
-    { key: 'phone', icon: Phone, label: t('contact.phoneLabel'), value: '+62 812-5264-3578', href: 'tel:+6281252643578', color: 'var(--neon-magenta)', copyable: true, copyValue: '+62 812-5264-3578' },
-    { key: 'location', icon: MapPin, label: t('contact.locationLabel'), value: t('hero.location'), href: '#', color: 'var(--neon-purple)', copyable: false },
-    { key: 'linkedin', icon: Linkedin, label: t('contact.linkedin'), value: 'linkedin.com/in/zayidan-muttaqin', href: 'https://www.linkedin.com/in/zayidan-muttaqin/', color: 'var(--neon-cyan)', copyable: false },
-    { key: 'github', icon: Github, label: t('contact.github'), value: 'github.com/Zayidan123', href: 'https://github.com/Zayidan123', color: 'var(--neon-cyan)', copyable: false },
-    { key: 'telegram', icon: MessageCircle, label: t('contact.telegram'), value: 't.me/ZayM1122', href: 'https://t.me/ZayM1122', color: 'var(--neon-cyan)', copyable: false },
-    { key: 'instagram', icon: Instagram, label: t('contact.instagram'), value: 'instagram.com/zayidan1122', href: 'https://www.instagram.com/zayidan1122?igsh=NW43eHZ0bXFtMzhz', color: 'var(--neon-magenta)', copyable: false },
-    { key: 'discord', icon: Gamepad2, label: t('contact.discord'), value: t('contact.discordServer'), href: 'https://discord.gg/4hv4vKAccC', color: 'var(--neon-purple)', copyable: false },
-    { key: 'share', icon: Share2, label: t('contact.share'), value: '', href: '#', color: 'var(--neon-cyan)', copyable: false, isShare: true },
-    { key: 'cv', icon: FileDown, label: t('contact.cvLabel'), value: lang === 'en' ? 'CV_ZAYIDAN_MUTTAQIN_EN.pdf' : 'CV_ZAYIDAN_MUTTAQIN.pdf', href: lang === 'en' ? '/CV_ZAYIDAN_MUTTAQIN_EN.pdf' : '/CV_ZAYIDAN_MUTTAQIN.pdf', color: 'var(--neon-purple)', copyable: false, download: true },
+    { key: 'email', icon: Mail, label: t('contact.emailLabel'), value: 'zayidan34@gmail.com', href: 'mailto:zayidan34@gmail.com', color: 'var(--neon-cyan)', copyable: true, copyValue: 'zayidan34@gmail.com', isShare: false, download: false },
+    { key: 'phone', icon: Phone, label: t('contact.phoneLabel'), value: '+62 812-5264-3578', href: 'tel:+628****3578', color: 'var(--neon-magenta)', copyable: true, copyValue: '+62 812-5264-3578', isShare: false, download: false },
+    { key: 'location', icon: MapPin, label: t('contact.locationLabel'), value: t('hero.location'), href: '#', color: 'var(--neon-purple)', copyable: false, isShare: false, download: false },
+    { key: 'linkedin', icon: Linkedin, label: t('contact.linkedin'), value: 'linkedin.com/in/zayidan-muttaqin', href: 'https://www.linkedin.com/in/zayidan-muttaqin/', color: 'var(--neon-cyan)', copyable: false, isShare: false, download: false },
+    { key: 'github', icon: Github, label: t('contact.github'), value: 'github.com/Zayidan123', href: 'https://github.com/Zayidan123', color: 'var(--neon-cyan)', copyable: false, isShare: false, download: false },
+    { key: 'telegram', icon: MessageCircle, label: t('contact.telegram'), value: 't.me/ZayM1122', href: 'https://t.me/ZayM1122', color: 'var(--neon-cyan)', copyable: false, isShare: false, download: false },
+    { key: 'instagram', icon: Instagram, label: t('contact.instagram'), value: 'instagram.com/zayidan1122', href: 'https://www.instagram.com/zayidan1122?igsh=NW43eHZ0bXFtMzhz', color: 'var(--neon-magenta)', copyable: false, isShare: false, download: false },
+    { key: 'discord', icon: Gamepad2, label: t('contact.discord'), value: t('contact.discordServer'), href: 'https://discord.gg/4hv4vKAccC', color: 'var(--neon-purple)', copyable: false, isShare: false, download: false },
+    { key: 'share', icon: Share2, label: t('contact.share'), value: '', href: '#', color: 'var(--neon-cyan)', copyable: false, isShare: true, download: false },
+    { key: 'cv', icon: FileDown, label: t('contact.cvLabel'), value: lang === 'en' ? 'CV_ZAYIDAN_MUTTAQIN_EN.pdf' : 'CV_ZAYIDAN_MUTTAQIN.pdf', href: lang === 'en' ? '/CV_ZAYIDAN_MUTTAQIN_EN.pdf' : '/CV_ZAYIDAN_MUTTAQIN.pdf', color: 'var(--neon-purple)', copyable: false, download: true, isShare: false },
   ] as const
 
   return (
@@ -223,6 +231,19 @@ export function Contact() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-5">
+                  {/* Honeypot anti-spam field — hidden from humans, bots fill it in */}
+                  <div className="absolute -left-[9999px] top-0 h-0 w-0 overflow-hidden" aria-hidden="true">
+                    <label htmlFor="website">Website</label>
+                    <input
+                      id="website"
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={formData.website}
+                      onChange={e => setFormData(p => ({ ...p, website: e.target.value }))}
+                    />
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div><label className="block text-xs font-mono-custom text-[var(--text-secondary)] mb-1.5 tracking-wider uppercase">{t('contact.name')}</label><input type="text" required value={formData.name} onChange={e => setFormData(p => ({ ...p, name: e.target.value }))} className="w-full px-4 py-2.5 rounded-lg bg-transparent border border-[var(--glass-border)] text-sm text-[var(--text-primary)] placeholder-[var(--text-secondary)]/40 transition-all focus:outline-none focus:border-[var(--neon-cyan)] focus:shadow-[var(--glow-cyan)]" placeholder={t('contact.namePlaceholder')} /></div>
                     <div><label className="block text-xs font-mono-custom text-[var(--text-secondary)] mb-1.5 tracking-wider uppercase">{t('contact.email')}</label><input type="email" required value={formData.email} onChange={e => setFormData(p => ({ ...p, email: e.target.value }))} className="w-full px-4 py-2.5 rounded-lg bg-transparent border border-[var(--glass-border)] text-sm text-[var(--text-primary)] placeholder-[var(--text-secondary)]/40 transition-all focus:outline-none focus:border-[var(--neon-cyan)] focus:shadow-[var(--glow-cyan)]" placeholder={t('contact.emailPlaceholder')} /></div>

@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
+import { isAdminRequest } from '@/lib/auth'
 import { cmsPutSchema, cmsDeleteSchema } from '@/lib/validators'
 import { sanitizeInput } from '@/lib/sanitize'
-
-function checkAuth(request: NextRequest): boolean {
-  const auth = request.headers.get('authorization')
-  const password = process.env.ADMIN_PASSWORD || 'zayidan-admin-2024'
-  return auth === `Bearer ${password}`
-}
 
 export async function GET(request: NextRequest) {
   const ip = getClientIp(request)
@@ -45,7 +40,7 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
   }
 
-  if (!checkAuth(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
     const body = await request.json()
@@ -81,7 +76,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
   }
 
-  if (!checkAuth(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
     const body = await request.json()

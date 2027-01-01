@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
-
-function checkAuth(request: NextRequest): boolean {
-  const auth = request.headers.get('authorization')
-  const password = process.env.ADMIN_PASSWORD || 'zayidan-admin-2024'
-  return auth === `Bearer ${password}`
-}
+import { isAdminRequest } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
   const ip = getClientIp(request)
@@ -16,7 +11,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
   }
 
-  if (!checkAuth(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   try {
     const page = parseInt(request.nextUrl.searchParams.get('page') || '1') || 1
